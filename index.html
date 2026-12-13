@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>อาคาร 94 · 3D Digital Twin Viewport · KMUTNB</title>
+<style>
+  :root {
+    --ink:#13212b; --muted:#5b6b75; --line:#d5dde2; --accent:#16a34a; --accent-ink:#fff;
+    --blue:#2563eb; --panel:rgba(255,255,255,.9); --shadow:0 6px 24px rgba(15,30,40,.14);
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; font-family:"Sarabun","Noto Sans Thai","Leelawadee UI",system-ui,sans-serif; color:var(--ink); background:#d9e4ea; }
+  #app { position:fixed; inset:0; }
+  #app canvas { display:block; }
+  #labels { position:fixed; inset:0; pointer-events:none; }
+
+  .panel { position:fixed; background:var(--panel); backdrop-filter:blur(10px); border-radius:14px; box-shadow:var(--shadow); padding:14px 16px; }
+  #left { left:16px; top:16px; width:300px; max-height:calc(100vh - 32px); overflow:auto; }
+  #right { right:16px; top:16px; width:300px; max-height:calc(100vh - 32px); overflow:auto; }
+  h1 { font-size:18px; margin:0 0 2px; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:14px 0 6px; font-weight:700; }
+  .sub { font-size:12.5px; color:var(--muted); margin:0; line-height:1.45; }
+
+  .seg { display:flex; background:#eef2f4; border-radius:10px; padding:3px; gap:3px; }
+  .seg button { flex:1; border:0; background:transparent; padding:7px 8px; border-radius:8px; font:inherit; font-size:13px; cursor:pointer; color:var(--ink); }
+  .seg button.on { background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.12); font-weight:700; }
+
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 11px; font:inherit; font-size:12.5px; cursor:pointer; }
+  .chip:hover, .chip.on { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+
+  .row { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; margin:6px 0; }
+  .row input[type=range] { width:140px; accent-color:var(--accent); }
+  .switch { position:relative; width:38px; height:22px; flex:none; }
+  .switch input { opacity:0; width:0; height:0; }
+  .switch span { position:absolute; inset:0; background:#cbd5db; border-radius:999px; transition:.2s; cursor:pointer; }
+  .switch span::before { content:""; position:absolute; width:16px; height:16px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; }
+  .switch input:checked + span { background:var(--accent); }
+  .switch input:checked + span::before { transform:translateX(16px); }
+
+  details summary { cursor:pointer; font-size:13px; font-weight:700; margin-top:12px; }
+  #partList { list-style:none; padding:0; margin:6px 0 0; font-size:12.5px; }
+  #partList li { padding:4px 8px; border-radius:7px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; }
+  #partList li:hover { background:#eef2f4; }
+  #partList li.on { background:#dcfce7; font-weight:700; }
+  #partList li small { color:var(--muted); font-weight:400; }
+
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  td { padding:4px 0; border-bottom:1px solid #edf1f3; vertical-align:top; }
+  td:first-child { color:var(--muted); width:46%; }
+  .empty { font-size:12.5px; color:var(--muted); background:#f3f6f8; border-radius:10px; padding:10px; line-height:1.5; }
+  .selname { font-size:16px; font-weight:700; margin:0; }
+  .selid { font-family:ui-monospace,Consolas,monospace; font-size:11.5px; color:var(--muted); }
+  .seldesc { font-size:12.5px; color:var(--muted); margin:6px 0 8px; line-height:1.45; }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .btn { border:0; border-radius:8px; padding:7px 10px; font:inherit; font-size:12.5px; cursor:pointer; background:#eef2f4; color:var(--ink); }
+  .btn.primary { background:var(--accent); color:#fff; }
+  .btn:hover { filter:brightness(.95); }
+
+  /* CSS2D status labels */
+  .tag { pointer-events:auto; cursor:pointer; background:rgba(255,255,255,.95); border-radius:10px; padding:6px 10px 6px 9px;
+         box-shadow:0 3px 12px rgba(0,0,0,.22); font-size:12px; line-height:1.3; white-space:nowrap; transform:translateY(-14px);
+         border-left:4px solid var(--accent); transition:opacity .2s; }
+  .tag::after { content:""; position:absolute; left:50%; bottom:-6px; width:10px; height:10px; background:inherit; transform:translateX(-50%) rotate(45deg); }
+  .tag b { display:block; font-size:12.5px; }
+  .tag .st { color:var(--muted); }
+  .tag .sim { font-size:9.5px; color:#9aa7ae; margin-left:4px; }
+  .tag.warn { border-left-color:#f59e0b; }
+  .tag.off { border-left-color:#94a3b8; }
+  .tag:hover { box-shadow:0 4px 16px rgba(0,0,0,.32); }
+  body.hide-labels .tag { opacity:0; pointer-events:none; }
+
+  #hint { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); font-size:12px; color:var(--muted);
+          background:var(--panel); padding:6px 12px; border-radius:999px; box-shadow:var(--shadow); white-space:nowrap; }
+  #loading { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+             background:#d9e4ea; z-index:10; font-size:14px; color:var(--muted); transition:opacity .4s; }
+  #loading .bar { width:220px; height:6px; background:#c5d1d8; border-radius:99px; overflow:hidden; }
+  #loading .bar i { display:block; height:100%; width:0; background:var(--accent); transition:width .2s; }
+  body.night { --panel:rgba(20,30,42,.88); --ink:#e6edf2; --muted:#9fb0bb; --line:#33475a; }
+  body.night .seg { background:#22303f; } body.night .seg button.on { background:#33475a; }
+  body.night .chip, body.night .btn { background:#22303f; color:var(--ink); }
+  body.night #partList li:hover { background:#22303f; } body.night #partList li.on { background:#14532d; }
+  body.night td { border-color:#2a3a4a; } body.night .empty { background:#22303f; }
+  body.night .tag { background:rgba(20,30,42,.95); color:#e6edf2; }
+
+  @media (max-width:760px) {
+    #left { width:auto; right:16px; max-height:42vh; }
+    #right { top:auto; bottom:52px; left:16px; width:auto; max-height:34vh; }
+    #hint { display:none; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "./lib/three/build/three.module.js",
+    "three/addons/": "./lib/three/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="labels"></div>
+
+<div id="loading"><div>กำลังโหลดโมเดลอาคาร 94…</div><div class="bar"><i id="bar"></i></div></div>
+
+<aside id="left" class="panel">
+  <h1>อาคาร 94 · Digital Twin</h1>
+  <p class="sub">อาคารปฏิบัติการวิทยาศาสตร์การกีฬา มจพ. · Three.js r183 viewport</p>
+
+  <h2>กล้อง · Camera</h2>
+  <div class="seg" id="camSeg">
+    <button data-cam="persp" class="on">Perspective</button>
+    <button data-cam="iso">Isometric</button>
+  </div>
+
+  <h2>โฟกัส · Focus (lerp)</h2>
+  <div class="chips" id="focusChips"></div>
+
+  <h2>Pivot · THREE.Group</h2>
+  <div class="row"><span>แยกชั้น (Exploded view)</span><input id="explode" type="range" min="0" max="1" step="0.01" value="0"></div>
+  <div class="row"><span>หมุนทั้งอาคาร (Turntable)</span><label class="switch"><input id="turntable" type="checkbox"><span></span></label></div>
+
+  <h2>การแสดงผล · Display</h2>
+  <div class="row"><span>ป้ายสถานะ (Status labels)</span><label class="switch"><input id="labelsOn" type="checkbox" checked><span></span></label></div>
+  <div class="row"><span>โหมดกลางคืน · เปิดไฟสนาม</span><label class="switch"><input id="night" type="checkbox"><span></span></label></div>
+  <div class="row"><span>เงา (Shadows)</span><label class="switch"><input id="shadows" type="checkbox" checked><span></span></label></div>
+
+  <details>
+    <summary>ชิ้นส่วนทั้งหมด (<span id="partCount">0</span>)</summary>
+    <ul id="partList"></ul>
+  </details>
+</aside>
+
+<aside id="right" class="panel">
+  <h2 style="margin-top:0">ชิ้นส่วนที่เลือก · Selection</h2>
+  <div id="selection"><div class="empty">คลิกที่ชิ้นส่วนของอาคารเพื่อดูข้อมูล<br>(Raycasting) · กด <b>Esc</b> เพื่อยกเลิก</div></div>
+
+  <h2>สรุปโมเดล · Summary</h2>
+  <table id="summary"></table>
+</aside>
+
+<div id="hint">ลากเพื่อหมุน · คลิกขวา/สองนิ้วเพื่อเลื่อน · ล้อเมาส์เพื่อซูม · คลิกชิ้นส่วนเพื่อเลือก · F = โฟกัส</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+const MODEL_URL = './models/building94.glb';
+const TARGET_SIZE = 20;            // longest side of the model after calibration (scene units)
+const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize();   // true isometric: 45° azimuth, 35.264° elevation
+
+/* Part metadata: Thai name, description, explode layer */
+const PARTS = {
+  Site_Ground:          { th:'พื้นที่โดยรอบ',          en:'Site ground',          layer:0, desc:'ลานคอนกรีตรอบอาคาร' },
+  Columns:              { th:'เสาโครงสร้าง',            en:'Structural columns',   layer:1, desc:'เสารับพื้นสนามลอยฟ้า ชั้นล่างใช้เป็นที่จอดรถ' },
+  Fitness_Center_Room:  { th:'KMUTNB Fitness Center',  en:'Fitness centre room',  layer:1, desc:'ห้องฟิตเนสทึบใต้พื้นสนาม (ชั้น 1)' },
+  Fitness_Center_Windows:{ th:'หน้าต่างและประตูฟิตเนส',   en:'Fitness windows & door', layer:1, desc:'แถบหน้าต่างกระจกสีเข้มและประตูทางเข้าห้องฟิตเนส' },
+  Fitness_Center_Frame: { th:'กรอบหน้าต่างฟิตเนส',       en:'Fitness window frames', layer:1, desc:'เสาแบ่งช่องหน้าต่างห้องฟิตเนส' },
+  Stair_Core:           { th:'แกนบันได',               en:'Stair core',           layer:1, desc:'แกนบันไดขึ้นสู่ระดับสนาม' },
+  Ramp:                 { th:'ทางลาดขึ้นสนาม',          en:'Access ramp',          layer:1, desc:'ทางลาดโค้งเลียบมุมอาคาร จากพื้นดินขึ้นสู่ระดับสนาม' },
+  Deck_Slab_and_Edge:   { th:'พื้นสนามลอยฟ้า + ขอบ',     en:'Deck slab & edge',     layer:2, desc:'แผ่นพื้นคอนกรีตยกระดับพร้อมผนังขอบกันตก' },
+  Name_Sign:            { th:'ป้ายชื่ออาคาร',            en:'Building name sign',   layer:2, desc:'ป้ายสีส้ม "อาคารปฏิบัติการวิทยาศาสตร์การกีฬา · Sports Science Laboratory Building" ที่มุมอาคาร' },
+  Field_Surface:        { th:'สนามหญ้าเทียม + ลู่วิ่ง',    en:'Turf & running track', layer:3, desc:'ผิวสนามฟุตบอลหญ้าเทียมและลู่วิ่ง 4 ลู่' },
+  Goal_Frames:          { th:'โครงประตูฟุตบอล',          en:'Goal frames',          layer:4, desc:'ประตูฟุตบอลมาตรฐาน 7.32 × 2.44 ม.' },
+  Goal_Nets:            { th:'ตาข่ายประตู',             en:'Goal nets',            layer:4, desc:'ตาข่ายหลังประตู' },
+  Grandstand:           { th:'อัฒจันทร์',               en:'Grandstand',           layer:4, desc:'อัฒจันทร์ขั้นบันได 4 แถว' },
+  Grandstand_Seats:     { th:'ที่นั่งอัฒจันทร์',          en:'Grandstand seats',     layer:4, desc:'แถบที่นั่งสีน้ำเงินบนอัฒจันทร์' },
+  Fence_Posts:          { th:'เสารั้วโค้ง',              en:'Curved fence posts',   layer:5, desc:'เสารั้วกรงที่โค้งเข้าด้านใน ป้องกันลูกบอลตกจากที่สูง' },
+  Fence_Rails:          { th:'ราวรั้ว',                 en:'Fence rails',          layer:5, desc:'ราวเหล็กรอบสนาม 3 ระดับ' },
+  Fence_Mesh_Panels:    { th:'ตาข่ายรั้วกรง',            en:'Fence mesh',           layer:5, desc:'แผงตาข่ายโปร่งรอบสนาม' },
+  Light_Poles:          { th:'เสาไฟสนาม',              en:'Light poles',          layer:6, desc:'เสาไฟส่องสว่าง 4 ต้น สูงประมาณ 24 ม.' },
+  Light_Heads:          { th:'โคมไฟสนาม',              en:'Floodlight heads',     layer:6, desc:'โคมไฟสนาม (เปิดได้ในโหมดกลางคืน)' },
+};
+
+/* =====================================================================
+   1) LIGHTING & RENDERER — SRGBColorSpace, RoomEnvironment, shadows
+   ===================================================================== */
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;   // r183: PCF is soft by default
+app.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer({ element: document.getElementById('labels') });
+labelRenderer.setSize(innerWidth, innerHeight);
+
+const scene = new THREE.Scene();
+const DAY_BG = new THREE.Color('#d9e4ea'), NIGHT_BG = new THREE.Color('#0b1320');
+scene.background = DAY_BG.clone();
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;   // image-based lighting
+scene.environmentIntensity = 1.0;
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x8a9a8a, 0.35);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xfff4e5, 2.2);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
+scene.add(sun, sun.target);
+
+const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 64), new THREE.MeshStandardMaterial({ color: '#c6d0cc', roughness: 1 }));
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.02;
+ground.receiveShadow = true;
+scene.add(ground);
+
+/* =====================================================================
+   3) CAMERAS — Perspective + Orthographic (isometric)
+   ===================================================================== */
+const perspCam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 500);
+perspCam.position.set(18, 14, 20);
+
+const ORTHO_H = 14;  // half-height of the ortho frustum at zoom 1
+const orthoCam = new THREE.OrthographicCamera(-ORTHO_H, ORTHO_H, ORTHO_H, -ORTHO_H, -200, 400);
+function updateOrthoFrustum() {
+  const a = innerWidth / innerHeight;
+  orthoCam.left = -ORTHO_H * a; orthoCam.right = ORTHO_H * a;
+  orthoCam.top = ORTHO_H; orthoCam.bottom = -ORTHO_H;
+  orthoCam.updateProjectionMatrix();
+}
+updateOrthoFrustum();
+
+let camera = perspCam;
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = THREE.MathUtils.degToRad(88);
+controls.minDistance = 1.5;
+controls.maxDistance = 80;
+controls.minZoom = 0.5;
+controls.maxZoom = 12;
+
+/* Scene graph:
+   scene
+    └ turntable (Group, rotates whole building about its calibrated centre)
+       ├ gltf.scene  (calibration transform: scale + offset from Box3)
+       └ partsRoot   (Group)
+          └ Pivot_<part> (Group placed at each part's bounding-box centre)
+             └ mesh  (re-parented with .attach(), world transform preserved)            */
+const turntable = new THREE.Group(); turntable.name = 'Turntable';
+const partsRoot = new THREE.Group(); partsRoot.name = 'PartsRoot';
+turntable.add(partsRoot);
+scene.add(turntable);
+
+const parts = new Map();        // name -> { mesh, pivot, base, spin, info, tris, sizeM }
+const pickables = [];
+let gltfRoot = null, unitPerMeter = 1, modelBox = new THREE.Box3(), modelSizeM = new THREE.Vector3();
+
+/* =====================================================================
+   2) CALIBRATION & PIVOT — Box3 centring/scaling + THREE.Group pivots
+   ===================================================================== */
+const draco = new DRACOLoader().setDecoderPath('./lib/draco/');
+const loader = new GLTFLoader().setDRACOLoader(draco);
+
+loader.load(MODEL_URL, (gltf) => {
+  gltfRoot = gltf.scene;
+
+  // --- measure raw model (units = metres from Blender) ---
+  const raw = new THREE.Box3().setFromObject(gltfRoot);
+  raw.getSize(modelSizeM);
+  const rawCenter = raw.getCenter(new THREE.Vector3());
+
+  // --- scale so the longest horizontal side = TARGET_SIZE, centre on X/Z, sit on y = 0 ---
+  unitPerMeter = TARGET_SIZE / Math.max(modelSizeM.x, modelSizeM.z);
+  gltfRoot.scale.setScalar(unitPerMeter);
+  gltfRoot.position.set(-rawCenter.x * unitPerMeter, -raw.min.y * unitPerMeter, -rawCenter.z * unitPerMeter);
+  turntable.add(gltfRoot);
+  turntable.updateMatrixWorld(true);
+  modelBox.setFromObject(gltfRoot);
+
+  // --- one pivot Group per part, at the part's own bounding-box centre ---
+  const meshes = [];
+  gltfRoot.traverse(o => { if (o.isMesh) meshes.push(o); });
+  for (const mesh of meshes) {
+    const name = mesh.name || mesh.parent.name;
+    mesh.material = mesh.material.clone();                       // own material -> independent highlight
+    mesh.userData.baseEmissive = mesh.material.emissive.clone();
+    mesh.userData.baseEI = mesh.material.emissiveIntensity;
+    const transparent = mesh.material.transparent;
+    mesh.castShadow = !transparent;
+    mesh.receiveShadow = true;
+    if (transparent) mesh.material.depthWrite = false;
+
+    const box = new THREE.Box3().setFromObject(mesh);
+    const pivot = new THREE.Group();
+    pivot.name = 'Pivot_' + name;
+    box.getCenter(pivot.position);
+    partsRoot.add(pivot);
+    pivot.updateMatrixWorld(true);
+    pivot.attach(mesh);                                          // keep world transform, now rotates about its own centre
+
+    mesh.geometry.computeBoundingBox();
+    const sizeM = mesh.geometry.boundingBox.getSize(new THREE.Vector3());   // geometry is in metres
+    const tris = mesh.geometry.index ? mesh.geometry.index.count / 3 : mesh.geometry.attributes.position.count / 3;
+    const info = PARTS[name] || { th: name, en: name, layer: 3, desc: '' };
+    parts.set(name, { name, mesh, pivot, base: pivot.position.clone(), spin: 0, spinTarget: 0, info, tris, sizeM });
+    mesh.userData.part = name;
+    pickables.push(mesh);
+  }
+
+  fitSunShadow();
+  buildFocusChips();
+  buildPartList();
+  buildStatusLabels();
+  buildFloodlights();
+  buildSummary();
+  setCamera('persp', true);
+  focusOn('overview', true);
+
+  document.getElementById('loading').style.opacity = 0;
+  setTimeout(() => document.getElementById('loading').remove(), 450);
+  window.__twinReady = true;
+}, (e) => {
+  if (e.total) document.getElementById('bar').style.width = (100 * e.loaded / e.total) + '%';
+}, (err) => {
+  document.querySelector('#loading div').textContent = 'โหลดโมเดลไม่สำเร็จ: ' + err.message;
+  console.error(err);
+});
+
+function fitSunShadow() {
+  const size = modelBox.getSize(new THREE.Vector3());
+  const r = Math.max(size.x, size.z) * 0.62;
+  sun.position.set(r * 0.9, r * 1.5, r * 0.6);
+  sun.target.position.set(0, 0, 0);
+  const c = sun.shadow.camera;
+  c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 0.5; c.far = r * 5;
+  c.updateProjectionMatrix();
+}
+
+
+/* =====================================================================
+   3) CAMERA SWITCH, FOCUS (lerp) and HTML status labels
+   ===================================================================== */
+function setCamera(kind, instant = false) {
+  const target = controls.target.clone();
+  if (kind === 'iso') {
+    const dist = 60;
+    orthoCam.position.copy(target).addScaledVector(ISO_DIR, dist);
+    orthoCam.zoom = Math.max(0.6, Math.min(10, (ORTHO_H * 2) / (perspCam.position.distanceTo(target) * 0.9)));
+    orthoCam.updateProjectionMatrix();
+    camera = orthoCam;
+    controls.enableRotate = false;           // keep a true isometric angle
+  } else {
+    camera = perspCam;
+    controls.enableRotate = true;
+  }
+  controls.object = camera;
+  controls.update();
+  document.querySelectorAll('#camSeg button').forEach(b => b.classList.toggle('on', b.dataset.cam === kind));
+  anim = null;
+}
+
+const FOCUS = {
+  overview:   { label:'ภาพรวม',   part:null,                   dir:[0.75, 0.62, 0.95], fill:1.5 },
+  field:      { label:'สนาม',     part:'Field_Surface',        dir:[0.55, 0.85, 0.75], fill:0.95 },
+  ramp:       { label:'ทางลาด',   part:'Ramp',                 dir:[0.9, 0.5, 0.85],   fill:0.9 },
+  sign:       { label:'ป้ายชื่อ',  part:'Name_Sign',            dir:[1, 0.12, -1],      fill:0.62 },
+  fitness:    { label:'ฟิตเนส',   part:'Fitness_Center_Room',  dir:[0.25, 0.3, 1],     fill:0.9 },
+  grandstand: { label:'อัฒจันทร์', part:'Grandstand',           dir:[0.1, 0.55, -1],    fill:0.9 },
+  lights:     { label:'เสาไฟ',    part:'Light_Poles',          dir:[1, 0.45, 0.9],     fill:0.8 },
+  core:       { label:'แกนบันได', part:'Stair_Core',           dir:[0.6, 0.4, 1],      fill:1.0 },
+};
+
+let anim = null;   // { pos, target, zoom }
+function focusBox(box, dirArr, fill = 1, instant = false) {
+  const center = box.getCenter(new THREE.Vector3());
+  const radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 0.6);
+  let dir;
+  if (dirArr) dir = new THREE.Vector3(...dirArr).normalize();
+  else {                                   // keep the current viewing angle, but not too flat
+    dir = perspCam.position.clone().sub(controls.target).normalize();
+    if (dir.y < 0.35) { dir.y = 0.35; dir.normalize(); }
+  }
+  const goal = { target: center };
+  if (camera === perspCam) {
+    const dist = radius / Math.sin(THREE.MathUtils.degToRad(perspCam.fov / 2)) / fill;
+    goal.pos = center.clone().addScaledVector(dir, Math.max(dist, 2));
+  } else {
+    goal.pos = center.clone().addScaledVector(ISO_DIR, 60);
+    goal.zoom = THREE.MathUtils.clamp((ORTHO_H * fill) / (radius * 1.15), 0.6, 10);
+  }
+  if (instant) {
+    camera.position.copy(goal.pos); controls.target.copy(goal.target);
+    if (goal.zoom) { camera.zoom = goal.zoom; camera.updateProjectionMatrix(); }
+    controls.update(); anim = null;
+  } else anim = goal;
+}
+
+function focusOn(key, instant = false) {
+  const f = FOCUS[key];
+  const box = f.part ? new THREE.Box3().setFromObject(parts.get(f.part).mesh) : modelBox.clone().applyMatrix4(turntable.matrixWorld);
+  focusBox(box, camera === perspCam ? f.dir : null, f.fill, instant);
+  document.querySelectorAll('#focusChips .chip').forEach(c => c.classList.toggle('on', c.dataset.key === key));
+}
+
+function focusPart(name) {
+  const p = parts.get(name);
+  focusBox(new THREE.Box3().setFromObject(p.mesh), null, 1.0);
+}
+
+controls.addEventListener('start', () => {                 // user grabbed the camera -> stop the lerp
+  anim = null;
+  document.querySelectorAll('#focusChips .chip').forEach(c => c.classList.remove('on'));
+});
+
+function stepCamera(dt) {
+  if (!anim) return;
+  const k = 1 - Math.exp(-dt * 4.5);                        // frame-rate independent lerp factor
+  camera.position.lerp(anim.pos, k);
+  controls.target.lerp(anim.target, k);
+  if (anim.zoom !== undefined) { camera.zoom += (anim.zoom - camera.zoom) * k; camera.updateProjectionMatrix(); }
+  if (camera.position.distanceTo(anim.pos) < 0.01 && controls.target.distanceTo(anim.target) < 0.01 &&
+      (anim.zoom === undefined || Math.abs(camera.zoom - anim.zoom) < 0.005)) anim = null;
+}
+
+/* --- Status labels (CSS2DObject), parented to part pivots so they follow exploded/rotated parts --- */
+const sim = { players: 18, temp: 25.8, spectators: 42, lights: false };
+const tags = {};
+function makeTag(key, partName, anchorFn, title) {
+  const p = parts.get(partName);
+  const el = document.createElement('div');
+  el.className = 'tag';
+  el.innerHTML = `<b>${title}</b><span class="st"></span><span class="sim">SIM</span>`;
+  el.addEventListener('pointerdown', e => e.stopPropagation());
+  el.addEventListener('click', e => { e.stopPropagation(); select(partName); focusPart(partName); });
+  const obj = new CSS2DObject(el);
+  const world = anchorFn(new THREE.Box3().setFromObject(p.mesh));
+  p.pivot.worldToLocal(world);
+  obj.position.copy(world);
+  p.pivot.add(obj);
+  tags[key] = el;
+}
+function buildStatusLabels() {
+  const top = b => new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2);
+  makeTag('field', 'Field_Surface', b => top(b).add(new THREE.Vector3(0, 0.15, 0)), '⚽ สนามฟุตบอล');
+  makeTag('lights', 'Light_Poles', b => new THREE.Vector3(b.max.x, b.max.y, b.min.z), '💡 ไฟสนาม');   // back-right pole top
+  makeTag('fitness', 'Fitness_Center_Room', b => new THREE.Vector3((b.min.x + b.max.x) / 2, b.min.y + (b.max.y - b.min.y) * 0.55, b.max.z), '🏋️ Fitness Center');
+  makeTag('ramp', 'Ramp', b => new THREE.Vector3(b.min.x + 0.25, b.max.y, b.max.z - 0.2), '↗️ ทางลาดขึ้นสนาม');   // top landing
+  makeTag('stand', 'Grandstand', top, '🏟️ อัฒจันทร์');
+  updateStatus();
+}
+function updateStatus() {
+  if (!tags.field) return;
+  sim.players = THREE.MathUtils.clamp(Math.round(sim.players + (Math.random() - 0.5) * 6), 0, 44);
+  sim.temp = THREE.MathUtils.clamp(+(sim.temp + (Math.random() - 0.5) * 0.4).toFixed(1), 23.5, 28);
+  sim.spectators = THREE.MathUtils.clamp(Math.round(sim.spectators + (Math.random() - 0.5) * 12), 0, 280);
+  tags.field.querySelector('.st').textContent = `ใช้งาน · ผู้เล่น ${sim.players} คน`;
+  tags.fitness.querySelector('.st').textContent = `เปิด · อุณหภูมิ ${sim.temp.toFixed(1)}°C`;
+  tags.fitness.classList.toggle('warn', sim.temp > 27);
+  tags.ramp.querySelector('.st').textContent = 'เปิดใช้งาน · ปกติ';
+  tags.stand.querySelector('.st').textContent = `ผู้ชม ${sim.spectators} คน`;
+  tags.lights.querySelector('.st').textContent = sim.lights ? 'เปิด · 4/4 ดวง' : 'ปิด';
+  tags.lights.classList.toggle('off', !sim.lights);
+}
+setInterval(updateStatus, 2000);
+
+/* --- Night mode floodlights (attached to the light-head pivot) --- */
+const floods = [];
+function buildFloodlights() {
+  const heads = parts.get('Light_Heads');
+  const field = parts.get('Field_Surface');
+  const fb = new THREE.Box3().setFromObject(field.mesh), fc = fb.getCenter(new THREE.Vector3());
+  const hb = new THREE.Box3().setFromObject(heads.mesh);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const world = new THREE.Vector3(sx < 0 ? hb.min.x + 0.2 : hb.max.x - 0.2, hb.max.y, sz < 0 ? hb.min.z + 0.1 : hb.max.z - 0.1);
+    const spot = new THREE.SpotLight(0xfff3d6, 0, 0, THREE.MathUtils.degToRad(42), 0.7, 1.4);
+    heads.pivot.add(spot);
+    spot.position.copy(heads.pivot.worldToLocal(world.clone()));
+    const tgt = new THREE.Object3D();
+    field.pivot.add(tgt);
+    tgt.position.copy(field.pivot.worldToLocal(fc.clone().add(new THREE.Vector3(-sx * 2.5, 0, -sz * 1.5))));
+    spot.target = tgt;
+    floods.push(spot);
+  }
+}
+function setNight(on) {
+  sim.lights = on;
+  document.getElementById('night').checked = on;
+  document.body.classList.toggle('night', on);
+  scene.background.copy(on ? NIGHT_BG : DAY_BG);
+  sun.intensity = on ? 0.12 : 2.2;
+  hemi.intensity = on ? 0.06 : 0.35;
+  scene.environmentIntensity = on ? 0.12 : 1.0;
+  ground.material.color.set(on ? '#2a3238' : '#c6d0cc');
+  floods.forEach(s => s.intensity = on ? 9 : 0);
+  const h = parts.get('Light_Heads');
+  if (h) { h.mesh.userData.baseEI = on ? 12 : 2; refreshHighlight(h.mesh); }
+  updateStatus();
+}
+
+/* =====================================================================
+   4) RAYCASTING — click to select a part, hover feedback, info panel
+   ===================================================================== */
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+let hovered = null, selected = null, downAt = null;
+const selBox = new THREE.BoxHelper(undefined, 0x16a34a);
+selBox.visible = false;
+selBox.material.depthTest = false;
+selBox.renderOrder = 10;
+scene.add(selBox);
+
+function pick(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(pickables.filter(m => m.visible), false);
+  return hits.length ? hits[0] : null;
+}
+
+function refreshHighlight(mesh) {
+  const m = mesh.material;
+  if (mesh === selected) { m.emissive.set(0x16a34a); m.emissiveIntensity = 0.4; }
+  else if (mesh === hovered) { m.emissive.set(0x2563eb); m.emissiveIntensity = 0.35; }
+  else { m.emissive.copy(mesh.userData.baseEmissive); m.emissiveIntensity = mesh.userData.baseEI; }
+}
+
+renderer.domElement.addEventListener('pointerdown', e => { downAt = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5) return;   // it was a drag
+  const hit = pick(e);
+  select(hit ? hit.object.userData.part : null, hit ? hit.point : null);
+});
+let lastMove = 0;
+renderer.domElement.addEventListener('pointermove', e => {
+  const now = performance.now();
+  if (now - lastMove < 40 || e.buttons) return;
+  lastMove = now;
+  const hit = pick(e);
+  const m = hit ? hit.object : null;
+  if (m !== hovered) {
+    const prev = hovered; hovered = m;
+    if (prev) refreshHighlight(prev);
+    if (m) refreshHighlight(m);
+    renderer.domElement.style.cursor = m ? 'pointer' : '';
+  }
+});
+renderer.domElement.addEventListener('pointerleave', () => {
+  if (hovered) { const p = hovered; hovered = null; refreshHighlight(p); }
+});
+
+function select(name, hitPoint = null) {
+  const prev = selected;
+  selected = name ? parts.get(name).mesh : null;
+  if (prev) refreshHighlight(prev);
+  if (selected) { refreshHighlight(selected); selBox.setFromObject(selected); }
+  selBox.visible = !!selected;
+  document.querySelectorAll('#partList li').forEach(li => li.classList.toggle('on', li.dataset.name === name));
+  renderSelection(name, hitPoint);
+}
+
+function fmt(n, d = 1) { return n.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }); }
+
+function renderSelection(name, hitPoint) {
+  const box = document.getElementById('selection');
+  if (!name) {
+    box.innerHTML = '<div class="empty">คลิกที่ชิ้นส่วนของอาคารเพื่อดูข้อมูล<br>(Raycasting) · กด <b>Esc</b> เพื่อยกเลิก</div>';
+    return;
+  }
+  const p = parts.get(name);
+  const s = p.sizeM, mat = p.mesh.material;
+  let hitTxt = '—';
+  if (hitPoint) {                                           // hit point back to metres in model space
+    const local = gltfRoot.worldToLocal(hitPoint.clone());
+    hitTxt = `${fmt(local.x)}, ${fmt(local.y)}, ${fmt(local.z)}`;
+  }
+  box.innerHTML = `
+    <p class="selname">${p.info.th}</p>
+    <div class="selid">${name} · ${p.info.en}</div>
+    <p class="seldesc">${p.info.desc}</p>
+    <table>
+      <tr><td>ขนาด (ก × ส × ล)</td><td>${fmt(s.x)} × ${fmt(s.y)} × ${fmt(s.z)} ม.</td></tr>
+      <tr><td>สามเหลี่ยม</td><td>${p.tris.toLocaleString()}</td></tr>
+      <tr><td>วัสดุ</td><td>${mat.name || '—'}${mat.transparent ? ' (โปร่งใส)' : ''}</td></tr>
+      ${hitPoint ? `<tr><td>จุดที่คลิก (ม.)</td><td>${hitTxt}</td></tr>` : ''}
+      <tr><td>Pivot (scene)</td><td>${fmt(p.pivot.position.x, 2)}, ${fmt(p.pivot.position.y, 2)}, ${fmt(p.pivot.position.z, 2)}</td></tr>
+      <tr><td>มุมหมุน (pivot)</td><td>${Math.round(THREE.MathUtils.radToDeg(p.spinTarget)) % 360}°</td></tr>
+    </table>
+    <div class="btns">
+      <button class="btn primary" data-act="focus">โฟกัส</button>
+      <button class="btn" data-act="spin">หมุน 90° รอบแกนตัวเอง</button>
+      <button class="btn" data-act="lift">ยกขึ้น/ลง</button>
+      <button class="btn" data-act="hide">ซ่อน</button>
+      <button class="btn" data-act="reset">รีเซ็ต</button>
+    </div>`;
+  box.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => partAction(name, b.dataset.act)));
+}
+
+function partAction(name, act) {
+  const p = parts.get(name);
+  if (act === 'focus') focusPart(name);
+  if (act === 'spin') p.spinTarget += Math.PI / 2;
+  if (act === 'lift') p.lift = p.lift ? 0 : 1.2;
+  if (act === 'hide') { p.mesh.visible = false; select(null); showHiddenCount(); return; }
+  if (act === 'reset') { p.spinTarget = Math.round(p.spin / (2 * Math.PI)) * 2 * Math.PI; p.lift = 0; }
+  renderSelection(name, null);
+}
+function showHiddenCount() {
+  const hidden = [...parts.values()].filter(p => !p.mesh.visible).length;
+  let el = document.getElementById('unhide');
+  if (!hidden) { el && el.remove(); return; }
+  if (!el) {
+    el = document.createElement('button'); el.id = 'unhide'; el.className = 'btn'; el.style.marginTop = '8px';
+    el.onclick = () => { parts.forEach(p => p.mesh.visible = true); showHiddenCount(); };
+    document.getElementById('selection').after(el);
+  }
+  el.textContent = `แสดงชิ้นส่วนที่ซ่อน (${hidden})`;
+}
+
+/* =====================================================================
+   UI wiring
+   ===================================================================== */
+function buildFocusChips() {
+  const wrap = document.getElementById('focusChips');
+  for (const [key, f] of Object.entries(FOCUS)) {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.dataset.key = key; b.textContent = f.label;
+    b.onclick = () => { focusOn(key); if (f.part) select(f.part); };
+    wrap.appendChild(b);
+  }
+}
+function buildPartList() {
+  const ul = document.getElementById('partList');
+  const sorted = [...parts.values()].sort((a, b) => a.info.layer - b.info.layer || a.info.th.localeCompare(b.info.th, 'th'));
+  for (const p of sorted) {
+    const li = document.createElement('li');
+    li.dataset.name = p.name;
+    li.innerHTML = `<span>${p.info.th}</span><small>${p.tris.toLocaleString()} △</small>`;
+    li.onclick = () => { select(p.name); focusPart(p.name); };
+    ul.appendChild(li);
+  }
+  document.getElementById('partCount').textContent = parts.size;
+}
+function buildSummary() {
+  const tris = [...parts.values()].reduce((s, p) => s + p.tris, 0);
+  const rows = [
+    ['ไฟล์', 'building94.glb v2 (Draco + WebP)'],
+    ['จำนวนชิ้นส่วน', parts.size + ' meshes / pivots'],
+    ['สามเหลี่ยมทั้งหมด', tris.toLocaleString()],
+    ['ขนาดจริง (รวมลาน)', `${fmt(modelSizeM.x, 0)} × ${fmt(modelSizeM.z, 0)} × ${fmt(modelSizeM.y, 0)} ม.`],
+    ['Box3 scale', `${fmt(unitPerMeter, 4)} unit/ม. (ยาวสุด = ${TARGET_SIZE} units)`],
+    ['Renderer', 'sRGB · ACES · PCF soft shadows'],
+    ['Environment', 'RoomEnvironment (PMREM)'],
+    ['Draw calls / FPS', '<span id="perf">—</span>'],
+  ];
+  document.getElementById('summary').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+}
+
+document.querySelectorAll('#camSeg button').forEach(b => b.addEventListener('click', () => setCamera(b.dataset.cam)));
+document.getElementById('labelsOn').addEventListener('change', e => document.body.classList.toggle('hide-labels', !e.target.checked));
+document.getElementById('night').addEventListener('change', e => setNight(e.target.checked));
+document.getElementById('shadows').addEventListener('change', e => { renderer.shadowMap.enabled = e.target.checked; sun.castShadow = e.target.checked; scene.traverse(o => o.material && (o.material.needsUpdate = true)); });
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') select(null);
+  if ((e.key === 'f' || e.key === 'F') && selected) focusPart(selected.userData.part);
+});
+addEventListener('resize', () => {
+  perspCam.aspect = innerWidth / innerHeight; perspCam.updateProjectionMatrix();
+  updateOrthoFrustum();
+  renderer.setSize(innerWidth, innerHeight);
+  labelRenderer.setSize(innerWidth, innerHeight);
+});
+
+/* =====================================================================
+   Render loop
+   ===================================================================== */
+const timer = new THREE.Timer();
+let frames = 0, fpsT = 0;
+function animate(time) {
+  timer.update(time);
+  const dt = Math.min(timer.getDelta(), 0.1);
+  const ex = +document.getElementById('explode').value;   // exploded view: each pivot rises by its layer
+  if (document.getElementById('turntable').checked) turntable.rotation.y += dt * 0.25;
+  for (const p of parts.values()) {                          // smooth pivot animations
+    const k = 1 - Math.exp(-dt * 6);
+    p.spin += (p.spinTarget - p.spin) * k;
+    p.pivot.rotation.y = p.spin;
+    const goalY = p.base.y + ex * p.info.layer * 1.1 + (p.lift || 0);
+    p.pivot.position.y += (goalY - p.pivot.position.y) * k;
+  }
+  if (selected) selBox.setFromObject(selected);
+  stepCamera(dt);
+  controls.update();
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+  frames++; fpsT += dt;
+  if (fpsT > 1) {
+    const el = document.getElementById('perf');
+    if (el) el.textContent = `${renderer.info.render.calls} / ${Math.round(frames / fpsT)} fps`;
+    frames = 0; fpsT = 0;
+  }
+}
+renderer.setAnimationLoop(animate);
+
+// expose for debugging / testing
+window.twin = { THREE, scene, parts, focusOn, setCamera, select, setNight, partAction, get camera() { return camera; }, controls, renderer };
+</script>
+</body>
+</html>
