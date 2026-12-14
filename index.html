@@ -5,88 +5,110 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>อาคาร 94 · 3D Digital Twin Viewport · KMUTNB</title>
 <style>
+  @font-face { font-family:"TH Sarabun New"; src:url("./fonts/THSarabunNew-Regular.woff2") format("woff2"); font-weight:400; font-display:swap; }
+  @font-face { font-family:"TH Sarabun New"; src:url("./fonts/THSarabunNew-Bold.woff2") format("woff2"); font-weight:700; font-display:swap; }
   :root {
+    --font:"TH Sarabun New","Sarabun","Noto Sans Thai",system-ui,sans-serif;
     --ink:#13212b; --muted:#5b6b75; --line:#d5dde2; --accent:#16a34a; --accent-ink:#fff;
-    --blue:#2563eb; --panel:rgba(255,255,255,.9); --shadow:0 6px 24px rgba(15,30,40,.14);
+    --blue:#2563eb; --panel:rgba(255,255,255,.92); --shadow:0 6px 24px rgba(15,30,40,.14); --field:#fff; --soft:#eef2f4;
   }
   * { box-sizing:border-box; }
-  html, body { margin:0; height:100%; overflow:hidden; font-family:"Sarabun","Noto Sans Thai","Leelawadee UI",system-ui,sans-serif; color:var(--ink); background:#d9e4ea; }
+  html, body { margin:0; height:100%; overflow:hidden; font-family:var(--font); font-size:18px; line-height:1.25; color:var(--ink); background:#d9e4ea; }
+  button, select, input { font-family:inherit; font-size:inherit; }
   #app { position:fixed; inset:0; }
   #app canvas { display:block; }
   #labels { position:fixed; inset:0; pointer-events:none; }
 
-  .panel { position:fixed; background:var(--panel); backdrop-filter:blur(10px); border-radius:14px; box-shadow:var(--shadow); padding:14px 16px; }
-  #left { left:16px; top:16px; width:300px; max-height:calc(100vh - 32px); overflow:auto; }
-  #right { right:16px; top:16px; width:300px; max-height:calc(100vh - 32px); overflow:auto; }
-  h1 { font-size:18px; margin:0 0 2px; }
-  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:14px 0 6px; font-weight:700; }
-  .sub { font-size:12.5px; color:var(--muted); margin:0; line-height:1.45; }
+  .panel { position:fixed; background:var(--panel); backdrop-filter:blur(10px); border-radius:14px; box-shadow:var(--shadow); padding:12px 14px; }
+  #left { left:14px; top:14px; width:270px; max-height:calc(100vh - 28px); overflow:auto; }
+  #right { right:14px; top:14px; width:262px; max-height:calc(100vh - 28px); overflow:auto; }
+  h1 { font-size:24px; margin:0; line-height:1.1; }
+  .sub { font-size:16px; color:var(--muted); margin:2px 0 8px; }
 
-  .seg { display:flex; background:#eef2f4; border-radius:10px; padding:3px; gap:3px; }
-  .seg button { flex:1; border:0; background:transparent; padding:7px 8px; border-radius:8px; font:inherit; font-size:13px; cursor:pointer; color:var(--ink); }
-  .seg button.on { background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.12); font-weight:700; }
+  /* accordion menu (one section open at a time) */
+  details.acc { border-top:1px solid var(--line); }
+  details.acc > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; padding:8px 2px; font-size:19px; font-weight:700; }
+  details.acc > summary::-webkit-details-marker { display:none; }
+  details.acc > summary::after { content:"▾"; margin-left:6px; color:var(--muted); transition:transform .15s; font-size:15px; }
+  details.acc[open] > summary::after { transform:rotate(180deg); }
+  details.acc > summary em { margin-left:auto; font-style:normal; font-weight:400; font-size:16px; color:var(--muted); }
+  details.acc > summary span { flex:none; }
+  details.acc .body { padding:2px 2px 10px; }
+
+  .seg { display:flex; background:var(--soft); border-radius:10px; padding:3px; gap:3px; }
+  .seg button { flex:1; border:0; background:transparent; padding:5px 8px; border-radius:8px; cursor:pointer; color:var(--ink); }
+  .seg button.on { background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.12); font-weight:700; color:#13212b; }
+  select { width:100%; margin-top:8px; padding:6px 8px; border-radius:9px; border:1px solid var(--line); background:var(--field); color:var(--ink); cursor:pointer; }
+  .lbl { display:block; margin-top:10px; font-size:16px; color:var(--muted); }
+  .lbl select { margin-top:3px; }
 
   .chips { display:flex; flex-wrap:wrap; gap:6px; }
-  .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 11px; font:inherit; font-size:12.5px; cursor:pointer; }
+  .chip { border:1px solid var(--line); background:var(--field); border-radius:999px; padding:3px 11px; cursor:pointer; color:var(--ink); }
   .chip:hover, .chip.on { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
 
-  .row { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; margin:6px 0; }
-  .row input[type=range] { width:140px; accent-color:var(--accent); }
-  .switch { position:relative; width:38px; height:22px; flex:none; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:6px 0; }
+  .row small { color:var(--muted); font-size:16px; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  .switch { position:relative; width:40px; height:22px; flex:none; }
   .switch input { opacity:0; width:0; height:0; }
   .switch span { position:absolute; inset:0; background:#cbd5db; border-radius:999px; transition:.2s; cursor:pointer; }
   .switch span::before { content:""; position:absolute; width:16px; height:16px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; }
   .switch input:checked + span { background:var(--accent); }
-  .switch input:checked + span::before { transform:translateX(16px); }
+  .switch input:checked + span::before { transform:translateX(18px); }
 
-  details summary { cursor:pointer; font-size:13px; font-weight:700; margin-top:12px; }
-  #partList { list-style:none; padding:0; margin:6px 0 0; font-size:12.5px; }
-  #partList li { padding:4px 8px; border-radius:7px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; }
-  #partList li:hover { background:#eef2f4; }
-  #partList li.on { background:#dcfce7; font-weight:700; }
-  #partList li small { color:var(--muted); font-weight:400; }
+  #partList { list-style:none; padding:0; margin:0; max-height:240px; overflow:auto; }
+  #partList li { padding:3px 8px; border-radius:7px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; }
+  #partList li:hover { background:var(--soft); }
+  #partList li.on { background:#dcfce7; font-weight:700; color:#13212b; }
+  #partList li small { color:var(--muted); font-weight:400; font-size:15px; }
 
-  table { width:100%; border-collapse:collapse; font-size:12.5px; }
-  td { padding:4px 0; border-bottom:1px solid #edf1f3; vertical-align:top; }
-  td:first-child { color:var(--muted); width:46%; }
-  .empty { font-size:12.5px; color:var(--muted); background:#f3f6f8; border-radius:10px; padding:10px; line-height:1.5; }
-  .selname { font-size:16px; font-weight:700; margin:0; }
-  .selid { font-family:ui-monospace,Consolas,monospace; font-size:11.5px; color:var(--muted); }
-  .seldesc { font-size:12.5px; color:var(--muted); margin:6px 0 8px; line-height:1.45; }
-  .btns { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
-  .btn { border:0; border-radius:8px; padding:7px 10px; font:inherit; font-size:12.5px; cursor:pointer; background:#eef2f4; color:var(--ink); }
+  table { width:100%; border-collapse:collapse; font-size:16.5px; }
+  td { padding:3px 0; border-bottom:1px solid #edf1f3; vertical-align:top; }
+  td:first-child { color:var(--muted); width:42%; }
+  .empty { color:var(--muted); background:var(--soft); border-radius:10px; padding:8px 10px; }
+  .selname { font-size:22px; font-weight:700; margin:0; line-height:1.1; }
+  .selid { font-family:ui-monospace,Consolas,monospace; font-size:12.5px; color:var(--muted); margin-top:1px; }
+  .seldesc { color:var(--muted); margin:5px 0 6px; font-size:16.5px; }
+  .kv { display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-top:1px solid var(--line); }
+  .kv span { color:var(--muted); }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .btn { border:0; border-radius:8px; padding:4px 11px; cursor:pointer; background:var(--soft); color:var(--ink); }
   .btn.primary { background:var(--accent); color:#fff; }
   .btn:hover { filter:brightness(.95); }
+  details.more, details.sum { margin-top:8px; border-top:1px solid var(--line); padding-top:4px; }
+  details.more > summary, details.sum > summary { cursor:pointer; color:var(--muted); padding:3px 0; }
+  details.sum > summary { font-weight:700; color:var(--ink); font-size:18px; }
 
-  /* CSS2D status labels */
-  .tag { pointer-events:auto; cursor:pointer; background:rgba(255,255,255,.95); border-radius:10px; padding:6px 10px 6px 9px;
-         box-shadow:0 3px 12px rgba(0,0,0,.22); font-size:12px; line-height:1.3; white-space:nowrap; transform:translateY(-14px);
-         border-left:4px solid var(--accent); transition:opacity .2s; }
-  .tag::after { content:""; position:absolute; left:50%; bottom:-6px; width:10px; height:10px; background:inherit; transform:translateX(-50%) rotate(45deg); }
-  .tag b { display:block; font-size:12.5px; }
-  .tag .st { color:var(--muted); }
-  .tag .sim { font-size:9.5px; color:#9aa7ae; margin-left:4px; }
+  /* CSS2D status labels: compact pill, details only on hover */
+  .tag { pointer-events:auto; cursor:pointer; background:rgba(255,255,255,.96); border-radius:999px; padding:2px 10px 2px 9px;
+         box-shadow:0 2px 8px rgba(0,0,0,.2); font-size:16px; line-height:1.25; white-space:nowrap; transform:translateY(-10px);
+         border-left:4px solid var(--accent); transition:opacity .2s; color:var(--ink); }
+  .tag b { font-size:16px; }
+  .tag .st, .tag .sim { display:none; }
+  .tag:hover { border-radius:10px; padding:4px 10px; z-index:5; box-shadow:0 4px 14px rgba(0,0,0,.3); }
+  .tag:hover b { display:block; }
+  .tag:hover .st, .tag:hover .sim { display:inline; }
+  .tag:hover .st { color:var(--muted); }
+  .tag .sim { font-size:12px; color:#9aa7ae; margin-left:4px; }
   .tag.warn { border-left-color:#f59e0b; }
   .tag.off { border-left-color:#94a3b8; }
-  .tag:hover { box-shadow:0 4px 16px rgba(0,0,0,.32); }
   body.hide-labels .tag { opacity:0; pointer-events:none; }
 
-  #hint { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); font-size:12px; color:var(--muted);
-          background:var(--panel); padding:6px 12px; border-radius:999px; box-shadow:var(--shadow); white-space:nowrap; }
+  #hint { position:fixed; left:50%; bottom:12px; transform:translateX(-50%); font-size:15px; color:var(--muted);
+          background:var(--panel); padding:2px 12px; border-radius:999px; box-shadow:var(--shadow); white-space:nowrap; }
   #loading { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
-             background:#d9e4ea; z-index:10; font-size:14px; color:var(--muted); transition:opacity .4s; }
+             background:#d9e4ea; z-index:10; font-size:20px; color:var(--muted); transition:opacity .4s; }
   #loading .bar { width:220px; height:6px; background:#c5d1d8; border-radius:99px; overflow:hidden; }
   #loading .bar i { display:block; height:100%; width:0; background:var(--accent); transition:width .2s; }
-  body.night { --panel:rgba(20,30,42,.88); --ink:#e6edf2; --muted:#9fb0bb; --line:#33475a; }
-  body.night .seg { background:#22303f; } body.night .seg button.on { background:#33475a; }
-  body.night .chip, body.night .btn { background:#22303f; color:var(--ink); }
-  body.night #partList li:hover { background:#22303f; } body.night #partList li.on { background:#14532d; }
-  body.night td { border-color:#2a3a4a; } body.night .empty { background:#22303f; }
-  body.night .tag { background:rgba(20,30,42,.95); color:#e6edf2; }
+  body.night { --panel:rgba(20,30,42,.9); --ink:#e6edf2; --muted:#9fb0bb; --line:#33475a; --field:#22303f; --soft:#22303f; }
+  body.night .seg button.on { background:#33475a; color:#e6edf2; }
+  body.night #partList li.on { background:#14532d; color:#e6edf2; }
+  body.night td { border-color:#2a3a4a; }
+  body.night .tag { background:rgba(20,30,42,.95); }
 
   @media (max-width:760px) {
-    #left { width:auto; right:16px; max-height:42vh; }
-    #right { top:auto; bottom:52px; left:16px; width:auto; max-height:34vh; }
+    #left { width:auto; right:14px; max-height:46vh; }
+    #right { top:auto; bottom:44px; left:14px; width:auto; max-height:34vh; }
     #hint { display:none; }
   }
 </style>
@@ -105,46 +127,53 @@
 
 <aside id="left" class="panel">
   <h1>อาคาร 94 · Digital Twin</h1>
-  <p class="sub">อาคารปฏิบัติการวิทยาศาสตร์การกีฬา มจพ. · Three.js r183 viewport</p>
+  <p class="sub">อาคารปฏิบัติการวิทยาศาสตร์การกีฬา มจพ.</p>
 
-  <h2>กล้อง · Camera</h2>
-  <div class="seg" id="camSeg">
-    <button data-cam="persp" class="on">Perspective</button>
-    <button data-cam="iso">Isometric</button>
-  </div>
+  <details class="acc"><summary><span>มุมมอง</span><em>Camera · Focus</em></summary>
+    <div class="body">
+      <div class="seg" id="camSeg">
+        <button data-cam="persp" class="on">Perspective</button>
+        <button data-cam="iso">Isometric</button>
+      </div>
+      <label class="lbl">โฟกัสไปที่<select id="focusSel"></select></label>
+    </div>
+  </details>
 
-  <h2>โฟกัส · Focus (lerp)</h2>
-  <div class="chips" id="focusChips"></div>
+  <details class="acc"><summary><span>เวลา</span><em id="timeLabel">15:00</em></summary>
+    <div class="body">
+      <div class="row"><small id="sunInfo"></small><button class="btn" id="playTime">▶ เล่น</button></div>
+      <input id="timeSlider" type="range" min="0" max="24" step="0.01" value="15">
+      <div class="chips" id="timeChips" style="margin-top:6px"></div>
+    </div>
+  </details>
 
-  <h2>Pivot · THREE.Group</h2>
-  <div class="row"><span>แยกชั้น (Exploded view)</span><input id="explode" type="range" min="0" max="1" step="0.01" value="0"></div>
-  <div class="row"><span>หมุนทั้งอาคาร (Turntable)</span><label class="switch"><input id="turntable" type="checkbox"><span></span></label></div>
+  <details class="acc"><summary><span>แยก / หมุนชิ้นส่วน</span><em>Pivot</em></summary>
+    <div class="body">
+      <div class="row"><span>แยกชั้น (Exploded)</span></div>
+      <input id="explode" type="range" min="0" max="1" step="0.01" value="0">
+      <div class="row"><span>หมุนทั้งอาคาร (Turntable)</span><label class="switch"><input id="turntable" type="checkbox"><span></span></label></div>
+    </div>
+  </details>
 
-  <h2>เวลา · Time of day</h2>
-  <div class="row"><span><b id="timeLabel" style="font-size:20px">15:00</b> <small id="sunInfo" style="color:var(--muted)"></small></span><button class="btn" id="playTime" title="เล่นวัน">▶ เล่น</button></div>
-  <input id="timeSlider" type="range" min="0" max="24" step="0.01" value="15" style="width:100%;accent-color:var(--accent)">
-  <div class="chips" id="timeChips" style="margin-top:6px"></div>
+  <details class="acc"><summary><span>การแสดงผล</span><em>Display</em></summary>
+    <div class="body">
+      <div class="row"><span>ป้ายสถานะ</span><label class="switch"><input id="labelsOn" type="checkbox" checked><span></span></label></div>
+      <div class="row"><span>ไฟสนาม</span><label class="switch"><input id="night" type="checkbox"><span></span></label></div>
+      <div class="row"><span>เงา</span><label class="switch"><input id="shadows" type="checkbox" checked><span></span></label></div>
+    </div>
+  </details>
 
-  <h2>การแสดงผล · Display</h2>
-  <div class="row"><span>ป้ายสถานะ (Status labels)</span><label class="switch"><input id="labelsOn" type="checkbox" checked><span></span></label></div>
-  <div class="row"><span>ไฟสนาม (เปิดอัตโนมัติเมื่อมืด)</span><label class="switch"><input id="night" type="checkbox"><span></span></label></div>
-  <div class="row"><span>เงา (Shadows)</span><label class="switch"><input id="shadows" type="checkbox" checked><span></span></label></div>
-
-  <details>
-    <summary>ชิ้นส่วนทั้งหมด (<span id="partCount">0</span>)</summary>
-    <ul id="partList"></ul>
+  <details class="acc"><summary><span>ชิ้นส่วนทั้งหมด</span><em id="partCount">0</em></summary>
+    <div class="body"><ul id="partList"></ul></div>
   </details>
 </aside>
 
 <aside id="right" class="panel">
-  <h2 style="margin-top:0">ชิ้นส่วนที่เลือก · Selection</h2>
-  <div id="selection"><div class="empty">คลิกที่ชิ้นส่วนของอาคารเพื่อดูข้อมูล<br>(Raycasting) · กด <b>Esc</b> เพื่อยกเลิก</div></div>
-
-  <h2>สรุปโมเดล · Summary</h2>
-  <table id="summary"></table>
+  <div id="selection"><div class="empty">คลิกชิ้นส่วนของอาคารเพื่อดูข้อมูล</div></div>
+  <details class="sum"><summary>สรุปโมเดล · Summary</summary><table id="summary"></table></details>
 </aside>
 
-<div id="hint">ลากเพื่อหมุน · คลิกขวา/สองนิ้วเพื่อเลื่อน · ล้อเมาส์เพื่อซูม · คลิกชิ้นส่วนเพื่อเลือก · F = โฟกัส</div>
+<div id="hint">ลาก = หมุน · ล้อเมาส์ = ซูม · คลิกชิ้นส่วน = เลือก · F = โฟกัส · Esc = ยกเลิก</div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -388,7 +417,7 @@ const FOCUS = {
   fitness:    { label:'ฟิตเนส',   part:'Fitness_Center_Room',  dir:[0.25, 0.3, 1],     fill:0.9 },
   grandstand: { label:'อัฒจันทร์', part:'Grandstand',           dir:[0.1, 0.55, -1],    fill:0.9 },
   scoreboard: { label:'สกอร์บอร์ด', part:'Scoreboard_Frame',     dir:[0.25, 0.12, 1],    fill:0.7 },
-  exit2:      { label:'ทางออก 2',  part:'Exit_Stair',           dir:[0.35, 0.3, -1],    fill:0.85 },
+  exit2:      { label:'ทางออก 2',  part:'Exit_Stair',           dir:[-1, 0.32, 0.3],    fill:0.85 },
   lights:     { label:'เสาไฟ',    part:'Light_Poles',          dir:[1, 0.45, 0.9],     fill:0.8 },
   core:       { label:'แกนบันได', part:'Stair_Core',           dir:[0.6, 0.4, 1],      fill:1.0 },
 };
@@ -428,7 +457,7 @@ function focusOn(key, instant = false) {
   if (f.part) s = partSphere(parts.get(f.part).mesh);
   else s = { center: modelBox.getCenter(new THREE.Vector3()).applyMatrix4(turntable.matrixWorld), radius: modelBox.getSize(new THREE.Vector3()).length() / 2 };
   focusBox(s.center, s.radius, camera === perspCam ? f.dir : null, f.fill, instant);
-  document.querySelectorAll('#focusChips .chip').forEach(c => c.classList.toggle('on', c.dataset.key === key));
+  document.getElementById('focusSel').value = key;
 }
 
 function focusPart(name) {
@@ -438,7 +467,7 @@ function focusPart(name) {
 
 controls.addEventListener('start', () => {                 // user grabbed the camera -> stop the lerp
   anim = null;
-  document.querySelectorAll('#focusChips .chip').forEach(c => c.classList.remove('on'));
+  document.getElementById('focusSel').value = '';
 });
 
 function stepCamera(dt) {
@@ -476,7 +505,7 @@ function buildStatusLabels() {
   makeTag('ramp', 'Ramp', b => new THREE.Vector3(b.min.x + 0.25, b.max.y, b.max.z - 0.2), '↗️ ทางลาดขึ้นสนาม');   // top landing
   makeTag('stand', 'Grandstand', top, '🏟️ อัฒจันทร์');
   makeTag('score', 'Scoreboard_Frame', b => new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2), '🔢 สกอร์บอร์ด');
-  makeTag('exit2', 'Exit_Stair', b => new THREE.Vector3(b.max.x - 0.2, b.max.y, (b.min.z + b.max.z) / 2), '🚪 ทางออก 2');   // landing end
+  makeTag('exit2', 'Exit_Stair', b => new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, b.min.z + 0.25), '🚪 ทางออก 2');   // at the landing
   updateStatus();
 }
 function updateStatus() {
@@ -541,7 +570,9 @@ const DEG = Math.PI / 180;
 const LAT = 13.82 * DEG;                                           // KMUTNB Bangkok, about 13.8°N
 const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
 const DECL = -23.44 * DEG * Math.cos(2 * Math.PI * (dayOfYear + 10) / 365);   // solar declination for today's date
-const NORTH = new THREE.Vector3(0, 0, -1);                          // ASSUMPTION: model -Z = north (the real orientation is not measured)
+/* TRUE NORTH, measured from the user's north-up top view of the model: the pitch's long axis (+X in the model) points 38.7° west of north,
+   i.e. north = 0.781·X − 0.624·Y in Blender axes = (0.781, 0, +0.624) in glTF/scene axes (scene +Z = Blender −Y). The stand therefore faces about NE (51°). */
+const NORTH = new THREE.Vector3(0.781, 0, 0.624).normalize();
 const smooth = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const SKY = [[-10, '#0b1320'], [-3, '#27304d'], [0, '#c9805a'], [6, '#efc59b'], [18, '#bcd3e3'], [40, '#d9e4ea']].map(([e, c]) => [e, new THREE.Color(c)]);
 function skyAt(e, out) {
@@ -596,6 +627,7 @@ function setTime(h) {
   if (dark !== wasDark) { wasDark = dark; if (floods.length) setLights(dark); }
 
   const hh = Math.floor(timeH), mm = Math.floor((timeH - hh) * 60);
+  document.querySelectorAll('#timeChips .chip').forEach(c => c.classList.toggle('on', Math.abs(+c.dataset.h - h) < 0.3));
   document.getElementById('timeLabel').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
   document.getElementById('sunInfo').textContent = e > 0 ? `ดวงอาทิตย์ สูง ${Math.round(e)}° ทิศ ${Math.round(az / DEG)}°` : (e > -6 ? 'พลบค่ำ / รุ่งเช้า' : 'กลางคืน');
   const sl = document.getElementById('timeSlider'); if (+sl.value !== timeH) sl.value = timeH;
@@ -709,10 +741,11 @@ function select(name, hitPoint = null) {
 
 function fmt(n, d = 1) { return n.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }); }
 
+let moreOpen = false;
 function renderSelection(name, hitPoint) {
   const box = document.getElementById('selection');
   if (!name) {
-    box.innerHTML = '<div class="empty">คลิกที่ชิ้นส่วนของอาคารเพื่อดูข้อมูล<br>(Raycasting) · กด <b>Esc</b> เพื่อยกเลิก</div>';
+    box.innerHTML = '<div class="empty">คลิกชิ้นส่วนของอาคารเพื่อดูข้อมูล</div>';
     return;
   }
   const p = parts.get(name);
@@ -725,24 +758,26 @@ function renderSelection(name, hitPoint) {
   }
   box.innerHTML = `
     <p class="selname">${p.info.th}</p>
-    <div class="selid">${name} · ${p.info.en}</div>
+    <div class="selid">${name}</div>
     <p class="seldesc">${p.info.desc}</p>
-    <table>
-      <tr><td>ขนาด (ก × ส × ล)</td><td>${fmt(s.x)} × ${fmt(s.y)} × ${fmt(s.z)} ม.</td></tr>
-      ${yawDeg % 90 ? `<tr><td>กล่องหมุนตามชิ้นส่วน</td><td>${yawDeg}° จากแกนโมเดล</td></tr>` : ''}
-      <tr><td>สามเหลี่ยม</td><td>${p.tris.toLocaleString()}</td></tr>
-      <tr><td>วัสดุ</td><td>${mat.name || '—'}${mat.transparent ? ' (โปร่งใส)' : ''}</td></tr>
-      ${hitPoint ? `<tr><td>จุดที่คลิก (ม.)</td><td>${hitTxt}</td></tr>` : ''}
-      <tr><td>Pivot (scene)</td><td>${fmt(p.pivot.position.x, 2)}, ${fmt(p.pivot.position.y, 2)}, ${fmt(p.pivot.position.z, 2)}</td></tr>
-      <tr><td>มุมหมุน (pivot)</td><td>${Math.round(THREE.MathUtils.radToDeg(p.spinTarget)) % 360}°</td></tr>
-    </table>
+    <div class="kv"><span>ขนาด</span><b>${fmt(s.x)} × ${fmt(s.y)} × ${fmt(s.z)} ม.</b></div>
     <div class="btns">
       <button class="btn primary" data-act="focus">โฟกัส</button>
-      <button class="btn" data-act="spin">หมุน 90° รอบแกนตัวเอง</button>
-      <button class="btn" data-act="lift">ยกขึ้น/ลง</button>
+      <button class="btn" data-act="spin">หมุน 90°</button>
       <button class="btn" data-act="hide">ซ่อน</button>
-      <button class="btn" data-act="reset">รีเซ็ต</button>
-    </div>`;
+    </div>
+    <details class="more" ${moreOpen ? 'open' : ''}><summary>รายละเอียดเพิ่มเติม</summary>
+      <table>
+        <tr><td>สามเหลี่ยม</td><td>${p.tris.toLocaleString()}</td></tr>
+        <tr><td>วัสดุ</td><td>${mat.name || '—'}${mat.transparent ? ' (โปร่งใส)' : ''}</td></tr>
+        ${hitPoint ? `<tr><td>จุดที่คลิก (ม.)</td><td>${hitTxt}</td></tr>` : ''}
+        <tr><td>Pivot (scene)</td><td>${fmt(p.pivot.position.x, 2)}, ${fmt(p.pivot.position.y, 2)}, ${fmt(p.pivot.position.z, 2)}</td></tr>
+        <tr><td>มุมหมุน (pivot)</td><td>${Math.round(THREE.MathUtils.radToDeg(p.spinTarget)) % 360}°</td></tr>
+        ${yawDeg % 90 ? `<tr><td>กล่องเลือก</td><td>หมุน ${yawDeg}° ตามชิ้นส่วน</td></tr>` : ''}
+      </table>
+      <div class="btns"><button class="btn" data-act="lift">ยกขึ้น/ลง</button><button class="btn" data-act="reset">รีเซ็ต</button></div>
+    </details>`;
+  box.querySelector('details.more').addEventListener('toggle', e => { moreOpen = e.target.open; });
   box.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => partAction(name, b.dataset.act)));
 }
 
@@ -771,13 +806,9 @@ function showHiddenCount() {
    UI wiring
    ===================================================================== */
 function buildFocusChips() {
-  const wrap = document.getElementById('focusChips');
-  for (const [key, f] of Object.entries(FOCUS)) {
-    const b = document.createElement('button');
-    b.className = 'chip'; b.dataset.key = key; b.textContent = f.label;
-    b.onclick = () => { focusOn(key); if (f.part) select(f.part); };
-    wrap.appendChild(b);
-  }
+  const sel = document.getElementById('focusSel');
+  sel.innerHTML = '<option value="">— เลือกจุดโฟกัส —</option>' + Object.entries(FOCUS).map(([k, f]) => `<option value="${k}">${f.label}</option>`).join('');
+  sel.onchange = () => { const k = sel.value; if (!k) return; focusOn(k); if (FOCUS[k].part) select(FOCUS[k].part); };
 }
 function buildPartList() {
   const ul = document.getElementById('partList');
@@ -807,12 +838,15 @@ function buildSummary() {
 }
 
 document.querySelectorAll('#camSeg button').forEach(b => b.addEventListener('click', () => setCamera(b.dataset.cam)));
+document.querySelectorAll('#left details.acc').forEach(d => d.addEventListener('toggle', () => {     // only one menu section open at a time
+  if (d.open) document.querySelectorAll('#left details.acc').forEach(o => { if (o !== d) o.open = false; });
+}));
 document.getElementById('labelsOn').addEventListener('change', e => document.body.classList.toggle('hide-labels', !e.target.checked));
 document.getElementById('night').addEventListener('change', e => setLights(e.target.checked));
 document.getElementById('timeSlider').addEventListener('input', e => { playing = false; document.getElementById('playTime').textContent = '▶ เล่น'; setTime(+e.target.value); });
 document.getElementById('playTime').addEventListener('click', e => { playing = !playing; e.target.textContent = playing ? '⏸ หยุด' : '▶ เล่น'; });
 for (const [label, h] of [['🌅 06:30', 6.5], ['☀️ 12:00', 12], ['🌇 17:15', 17.25], ['🌙 21:00', 21]]) {
-  const b = document.createElement('button'); b.className = 'chip'; b.textContent = label;
+  const b = document.createElement('button'); b.className = 'chip'; b.textContent = label; b.dataset.h = h;
   b.onclick = () => { playing = false; document.getElementById('playTime').textContent = '▶ เล่น'; setTime(h); };
   document.getElementById('timeChips').appendChild(b);
 }
